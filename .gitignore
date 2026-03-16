@@ -1,0 +1,25 @@
+# ── Raw map scans (original JPEGs from scanner) ───────────────────────────────
+Maps/*.jpeg
+Maps/*.jpeg.aux.xml
+Maps/*.jpeg.points
+
+# ── Georeferenced/warped GeoTIFFs (large source files) ───────────────────────
+Maps/*.tif
+Maps/*.tif.aux.xml
+
+# ── Unused web JPEGs (only 1911 is used by the site) ─────────────────────────
+Maps/alster_*_web.jpg
+!Maps/alster_1911_web.jpg
+
+# ── QGIS project file ─────────────────────────────────────────────────────────
+*.qgz
+
+# ── Shapefiles (source vector data, compiled into data/data.js) ──────────────
+alster_shape_*
+
+# ── Source GeoJSON & bounds (compiled into data/data.js) ─────────────────────
+data/waterways_*.geojson
+data/map_bounds.json
+
+# ── macOS metadata ────────────────────────────────────────────────────────────
+.DS_Store

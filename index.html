@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hamburg Waterways · 1070 – Today</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/data.js"></script>
+<script src="narration.js"></script>
+<script src="sources.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #0f1117; color: #e8eaf0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ── MAP ── */
+  #map { flex: 1; min-height: 0; }
+  .leaflet-container { background: #fff; }
+
+  /* Sepia filter on historical map images (transparency comes from PNG alpha channel) */
+  .hist-map-img { filter: sepia(0.22) contrast(1.06) brightness(0.97); }
+
+  /* ── TIMELINE ── */
+  #timeline-bar {
+    background: #16181f;
+    border-top: 1px solid #2a2d3a;
+    padding: 10px 28px 8px;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  #track-area {
+    position: relative;
+    height: 54px;
+    margin: 0 8px;
+  }
+  #track-line {
+    position: absolute;
+    left: 0; right: 0;
+    top: 19px;
+    height: 3px;
+    background: #2a2d3a;
+    border-radius: 2px;
+  }
+  #track-fill {
+    position: absolute;
+    top: 0; left: 0; height: 100%;
+    background: linear-gradient(90deg, #6366f1, #a5b4fc);
+    border-radius: 2px;
+    transition: width .35s cubic-bezier(.4,0,.2,1);
+  }
+  .century-tick {
+    position: absolute;
+    top: 13px;
+    width: 1px; height: 12px;
+    background: #363a4a;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .century-lbl {
+    position: absolute;
+    top: 28px;
+    transform: translateX(-50%);
+    font-size: 8px;
+    color: #374151;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .year-dot {
+    position: absolute;
+    top: 11px;
+    width: 16px; height: 16px;
+    background: #374151;
+    border: 2px solid #4b5563;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    cursor: pointer;
+    transition: background .2s, border-color .2s;
+    z-index: 2;
+  }
+  .year-dot:hover { background: #6b7280; border-color: #9ca3af; }
+  .year-dot.active { background: #a5b4fc; border-color: #e0e7ff; box-shadow: 0 0 0 3px rgba(165,180,252,.22); }
+  .year-dot.locked, .year-lbl.locked { cursor: default; opacity: 0.45; pointer-events: none; }
+  .year-lbl {
+    position: absolute;
+    top: 30px;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: #6b7280;
+    cursor: pointer;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .year-lbl.active { color: #a5b4fc; font-weight: 600; }
+
+  /* ── NAV ROW ── */
+  #nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 6px;
+    position: relative;
+  }
+  #sources-btn {
+    position: absolute;
+    right: 0;
+  }
+  .nav-btn {
+    background: #1f2130;
+    border: 1px solid #2a2d3a;
+    color: #9ca3af;
+    padding: 4px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background .15s, color .15s;
+  }
+  .nav-btn:hover { background: #252838; color: #e0e7ff; }
+  .nav-btn:disabled { opacity: .3; cursor: default; }
+  #year-display {
+    font-size: 20px;
+    font-weight: 700;
+    color: #e0e7ff;
+    letter-spacing: -.02em;
+    min-width: 80px;
+    text-align: center;
+  }
+
+  /* ── MAP CONTROLS ── */
+  #map-controls {
+    position: absolute;
+    top: 12px; right: 12px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: all;
+  }
+  .ctrl-card {
+    background: rgba(22,24,31,.92);
+    backdrop-filter: blur(6px);
+    border: 1px solid #2a2d3a;
+    border-radius: 10px;
+    padding: 12px 14px;
+    pointer-events: all;
+  }
+  .ctrl-card h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #6b7280;
+    margin-bottom: 8px;
+  }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 12px;
+    color: #d1d5db;
+  }
+  .legend-row:last-child { margin-bottom: 0; }
+  .legend-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; opacity: 0.85; }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 12px;
+    color: #d1d5db;
+    margin-bottom: 8px;
+  }
+  .toggle-row:last-child { margin-bottom: 0; }
+  .toggle { position: relative; width: 34px; height: 18px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: #374151; border-radius: 9px; cursor: pointer;
+    transition: background .2s;
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute;
+    width: 12px; height: 12px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%;
+    transition: transform .2s;
+  }
+  .toggle input:checked + .toggle-slider { background: #6366f1; }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+  .opacity-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: #6b7280; margin-top: 6px;
+  }
+  .opacity-row input[type=range] { flex: 1; accent-color: #6366f1; height: 3px; }
+
+  /* ── NARRATION PANEL ── */
+  #narration-panel {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(620px, calc(100% - 32px));
+    z-index: 950;
+    background: rgba(15, 17, 23, 0.93);
+    backdrop-filter: blur(10px);
+    border: 1px solid #2a2d3a;
+    border-radius: 12px;
+    padding: 16px 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: all;
+  }
+  #narr-text {
+    font-size: 14px;
+    line-height: 1.65;
+    color: #d1d5db;
+  }
+  #narr-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  #narr-counter {
+    font-size: 11px;
+    color: #4b5563;
+    white-space: nowrap;
+  }
+
+  /* ── SOURCES BUTTON (in nav-row) ── */
+  #sources-btn {
+    background: none;
+    border: 1px solid #2a2d3a;
+    border-radius: 6px;
+    color: #6b7280;
+    font-size: 11px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  #sources-btn:hover { color: #e8eaf0; border-color: #4b5563; }
+
+  /* ── SOURCES MODAL ── */
+  #sources-modal {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0,0,0,.6);
+    align-items: center;
+    justify-content: center;
+  }
+  #sources-modal.open { display: flex; }
+  #sources-box {
+    background: #1a1c25;
+    border: 1px solid #2a2d3a;
+    border-radius: 10px;
+    width: min(680px, 90vw);
+    max-height: 75vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #sources-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid #2a2d3a;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e8eaf0;
+  }
+  #sources-close {
+    background: none;
+    border: none;
+    color: #6b7280;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  #sources-close:hover { color: #e8eaf0; }
+  #sources-list {
+    overflow-y: scroll;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .source-entry {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #9ca3af;
+  }
+  .source-entry a { color: #818cf8; text-decoration: none; }
+  .source-entry a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div id="map">
+  <div id="map-controls">
+    <div class="ctrl-card">
+      <h3>Water Type</h3>
+      <div class="legend-row"><div class="legend-swatch" style="background:#0d47a1"></div>River</div>
+      <div class="legend-row"><div class="legend-swatch" style="background:#4a148c"></div>Natural Lake</div>
+      <div class="legend-row"><div class="legend-swatch" style="background:#0288d1"></div>Canal</div>
+      <div class="legend-row"><div class="legend-swatch" style="background:#9c27b0"></div>Artificial Lake</div>
+    </div>
+    <div class="ctrl-card">
+      <h3>Layers</h3>
+      <div class="toggle-row">
+        <span>Historical Map</span>
+        <label class="toggle"><input type="checkbox" id="tog-hist" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Waterways</span>
+        <label class="toggle"><input type="checkbox" id="tog-shapes" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="opacity-row">
+        <span>Map opacity</span>
+        <input type="range" id="opacity-slider" min="0" max="1" step="0.05" value="0.85">
+      </div>
+    </div>
+    <div class="ctrl-card">
+      <h3>Narration</h3>
+      <div class="toggle-row">
+        <span>Show Narration</span>
+        <label class="toggle"><input type="checkbox" id="tog-narration" disabled checked><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+  </div>
+
+  <div id="narration-panel" style="display:none">
+    <div id="narr-text"></div>
+    <div id="narr-footer">
+      <span id="narr-counter"></span>
+    </div>
+  </div>
+
+  <div id="sources-modal">
+    <div id="sources-box">
+      <div id="sources-header">
+        <span>References</span>
+        <button id="sources-close">&times;</button>
+      </div>
+      <div id="sources-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="timeline-bar">
+  <div id="track-area">
+    <div id="track-line"><div id="track-fill"></div></div>
+    <!-- century ticks and year dots generated by JS -->
+  </div>
+  <div id="nav-row">
+    <button class="nav-btn" id="btn-prev">&#8592; Prev</button>
+    <div id="year-display"></div>
+    <button class="nav-btn" id="btn-next">Next &#8594;</button>
+    <button id="sources-btn">Sources</button>
+  </div>
+</div>
+
+<script>
+// Data loaded from data/data.js: YEARS, YEAR_LABELS, WATERWAYS_DATA, MAP_BOUNDS_DATA
+
+// ── Category system ────────────────────────────────────────────────────────
+const CATEGORIES = {
+  1: { name: 'River',           color: '#0d47a1' },
+  2: { name: 'Natural Lake',    color: '#4a148c' },
+  3: { name: 'Canal',           color: '#0288d1' },
+  4: { name: 'Artificial Lake', color: '#9c27b0' },
+};
+function getCatKey(id) { return Math.floor(id / 100); }
+function getCat(id) { return CATEGORIES[getCatKey(id)] || { name: 'Other', color: '#78909c' }; }
+
+// ── Legacy transition table ────────────────────────────────────────────────
+// Year indices: 1070=0, 1200=1, 1250=2, 1320=3, 1630=4, 1791=5, 1864=6, 1911=7, today=8
+const LEGACY_FWD = {
+  '0->1': [[101,401],[109,302],[107,303],[108,304]],
+  '2->3': [[402,306]],
+  '5->6': [[110,312]],
+  '6->7': [[111,318],[116,319],[112,320],[309,404]],
+};
+function getLegacyPairs(fromIdx, toIdx) {
+  if (fromIdx < toIdx) return LEGACY_FWD[`${fromIdx}->${toIdx}`] || [];
+  return (LEGACY_FWD[`${toIdx}->${fromIdx}`] || []).map(([a,b]) => [b,a]);
+}
+
+// ── Colour helpers ─────────────────────────────────────────────────────────
+function hexToRgb(h) {
+  const n = parseInt(h.replace('#',''), 16);
+  return [(n>>16)&255, (n>>8)&255, n&255];
+}
+function lerpHex(h1, h2, t) {
+  const [r1,g1,b1] = hexToRgb(h1), [r2,g2,b2] = hexToRgb(h2);
+  return '#' + [r1+t*(r2-r1), g1+t*(g2-g1), b1+t*(b2-b1)]
+    .map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+}
+
+// ── Timeline constants ─────────────────────────────────────────────────────
+const MIN_YEAR = 1070;
+const MAX_YEAR = 2025;
+const YEAR_NUMS = YEARS.map(y => y === 'today' ? MAX_YEAR : parseInt(y));
+const CENTURIES = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000];
+const DATA_YEAR_SET = new Set(YEAR_NUMS);
+function yearToPct(y) { return (y - MIN_YEAR) / (MAX_YEAR - MIN_YEAR) * 100; }
+
+// ── Map init ───────────────────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [53.555, 10.0],
+  zoom: 13,
+  zoomSnap: 0.25,   // allow quarter-zoom steps for tighter fitting
+  renderer: L.svg(),
+  zoomControl: true,
+});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 20,
+}).addTo(map);
+
+// Custom pane for historical map overlay – sits between tiles (200) and vector overlay (400).
+// Transparency is handled by the PNG alpha channel; no CSS blend tricks needed.
+map.createPane('historicalMapPane');
+map.getPane('historicalMapPane').style.zIndex = 250;
+
+// ── State ──────────────────────────────────────────────────────────────────
+let currentIdx        = 0;
+let showHistMap       = true;
+let showShapes        = true;
+let mapOpacity        = 0.85;
+let activeOverlay     = null;
+let activeShapeLayers = new Map(); // id → L.GeoJSON layer
+let morphRAFs         = [];        // active RAF IDs
+let morphLayers       = [];        // active morph L.GeoJSON layers (for cleanup)
+let zoomTimeout       = null;      // tracks pending zoom-to-year timer
+let shapesTimeout     = null;      // tracks pending new-shape addition after morph
+
+// ── Image overlay cache ────────────────────────────────────────────────────
+const overlayCache = {};
+function getImageOverlay(year) {
+  if (overlayCache[year]) return overlayCache[year];
+  const b = MAP_BOUNDS_DATA[year];
+  if (!b) return null;
+  const ext = year === '1911' ? 'jpg' : 'png';
+  const ov = L.imageOverlay(`Maps/alster_${year}_web.${ext}`, L.latLngBounds(b.sw, b.ne), {
+    opacity: mapOpacity,
+    pane: 'historicalMapPane',
+    className: 'hist-map-img',
+    interactive: false,
+  });
+  overlayCache[year] = ov;
+  return ov;
+}
+
+// ── Map overlay management ─────────────────────────────────────────────────
+function showMapOverlay(year) {
+  if (activeOverlay) { activeOverlay.remove(); activeOverlay = null; }
+  if (!showHistMap || year === 'today') return;
+  const ov = getImageOverlay(year);
+  if (!ov) return;
+  ov.setOpacity(mapOpacity);
+  ov.addTo(map);
+  activeOverlay = ov;
+}
+
+function zoomToYear(year) {
+  const b = MAP_BOUNDS_DATA[year];
+  if (!b) return;
+  const sw = b.content_sw || b.sw;
+  const ne = b.content_ne || b.ne;
+  const center = L.latLng((sw[0] + ne[0]) / 2, (sw[1] + ne[1]) / 2);
+  // Compute the zoom that makes the map's longitude span fill ~80% of the
+  // viewport width (≈ 10% margin each side). Direct formula avoids flyToBounds
+  // being constrained by viewport height, which for squarish maps in a wide
+  // viewport leaves huge horizontal dead space.
+  // At zoom Z: pixels_per_degree_lng = 256 × 2^Z / 360
+  // We want: lngSpan × pixels_per_degree = mapWidth × 0.80
+  const lngSpan = ne[1] - sw[1];
+  const zoom = Math.log2(map.getSize().x * 0.60 * 360 / (256 * lngSpan));
+  map.flyTo(center, zoom, { duration: 0.4 });
+}
+
+// ── GeoJSON helpers ────────────────────────────────────────────────────────
+function indexByID(fc) {
+  const m = {};
+  if (!fc) return m;
+  for (const f of fc.features) {
+    if (f.properties.id != null) m[f.properties.id] = f;
+  }
+  return m;
+}
+
+function getRings(geom) {
+  if (geom.type === 'Polygon')      return geom.coordinates;
+  if (geom.type === 'MultiPolygon') return geom.coordinates.flat();
+  return [];
+}
+
+function resampleRing(ring, n) {
+  const pts = (ring[ring.length-1][0] === ring[0][0] && ring[ring.length-1][1] === ring[0][1])
+    ? ring.slice(0, -1) : ring.slice();
+  if (pts.length <= 1) return Array(n).fill(pts[0] || [0, 0]);
+  const dists = [0];
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0]-pts[i-1][0], dy = pts[i][1]-pts[i-1][1];
+    dists.push(dists[i-1] + Math.sqrt(dx*dx+dy*dy));
+  }
+  const total = dists[dists.length-1];
+  return Array.from({ length: n }, (_, k) => {
+    const t = (k / n) * total;
+    let lo = 0, hi = dists.length - 1;
+    while (hi - lo > 1) { const mid = (lo+hi)>>1; if (dists[mid] <= t) lo=mid; else hi=mid; }
+    const seg = dists[hi] - dists[lo];
+    const u = seg < 1e-10 ? 0 : (t - dists[lo]) / seg;
+    const pLo = pts[lo], pHi = pts[hi % pts.length];
+    return [pLo[0]*(1-u)+pHi[0]*u, pLo[1]*(1-u)+pHi[1]*u];
+  });
+}
+
+function bestRotation(a, b) {
+  const n = a.length;
+  let bestD = Infinity, bestI = 0;
+  for (let i = 0; i < n; i++) {
+    let d = 0;
+    for (let k = 0; k < n; k++) {
+      const dx = a[k][0]-b[(k+i)%n][0], dy = a[k][1]-b[(k+i)%n][1];
+      d += dx*dx+dy*dy;
+      if (d >= bestD) break;
+    }
+    if (d < bestD) { bestD = d; bestI = i; }
+  }
+  return bestI;
+}
+
+function lerpRings(a, b, t) {
+  return a.map((p, i) => [p[0]*(1-t)+b[i][0]*t, p[1]*(1-t)+b[i][1]*t]);
+}
+
+// ── Static polygon layer ───────────────────────────────────────────────────
+function makeLayer(feature) {
+  const id   = feature.properties.id;
+  const name = feature.properties.Name || feature.properties.name || `ID ${id}`;
+  const cat  = getCat(id);
+  return L.geoJSON(feature, {
+    style: { color: cat.color, fillColor: cat.color, fillOpacity: 0.45, weight: 1.5, opacity: 0.9, fillRule: 'evenodd' },
+    onEachFeature(f, l) { l.bindTooltip(name, { sticky: true }); },
+  });
+}
+
+// ── Morph animation ────────────────────────────────────────────────────────
+const MORPH_DURATION = 600; // ms
+
+function cancelMorphs() {
+  for (const id of morphRAFs) cancelAnimationFrame(id);
+  morphRAFs = [];
+  for (const l of morphLayers) l.remove();
+  morphLayers = [];
+}
+
+function morphLayer(fromFeat, toFeat, duration, colorFrom, colorTo, onDone) {
+  const N = 80;
+  const fromRings = getRings(fromFeat.geometry);
+  const toRings   = getRings(toFeat.geometry);
+  const nR = Math.max(fromRings.length, toRings.length);
+
+  const fromR = fromRings.map(r => resampleRing(r, N));
+  const toR   = toRings.map(r => resampleRing(r, N));
+  while (fromR.length < nR) fromR.push(fromR[fromR.length-1] || Array(N).fill([0,0]));
+  while (toR.length < nR)   toR.push(toR[toR.length-1]     || Array(N).fill([0,0]));
+
+  // Align rotation for each ring pair
+  const aligned = fromR.map((a, ri) => {
+    const b = toR[ri], rot = bestRotation(a, b);
+    return rot === 0 ? b : [...b.slice(rot), ...b.slice(0, rot)];
+  });
+
+  const name  = toFeat.properties.Name || toFeat.properties.name || '';
+  const layer = L.geoJSON(null, {
+    style: { color: colorFrom, fillColor: colorFrom, fillOpacity: 0.45, weight: 1.5, opacity: 0.9, fillRule: 'evenodd' },
+    onEachFeature(f, l) { l.bindTooltip(name, { sticky: true }); },
+  }).addTo(map);
+  morphLayers.push(layer); // register so cancelMorphs() can remove it
+
+  const start = performance.now();
+  let rafId;
+
+  function frame(now) {
+    const t    = Math.min((now - start) / duration, 1);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+
+    const coords = fromR.map((a, ri) => {
+      const pts = lerpRings(a, aligned[ri], ease);
+      return [...pts, pts[0]];
+    });
+    const color = lerpHex(colorFrom, colorTo, ease);
+    layer.clearLayers();
+    layer.addData({
+      type: 'Feature', properties: toFeat.properties,
+      geometry: coords.length === 1
+        ? { type: 'Polygon',      coordinates: coords }
+        : { type: 'MultiPolygon', coordinates: coords.map(c => [c]) },
+    });
+    layer.setStyle({ color, fillColor: color, fillOpacity: 0.45, weight: 1.5, opacity: 0.9, fillRule: 'evenodd' });
+
+    if (t < 1) {
+      rafId = requestAnimationFrame(frame);
+      morphRAFs.push(rafId);
+    } else {
+      // Deregister from morphLayers before removing
+      const i = morphLayers.indexOf(layer);
+      if (i >= 0) morphLayers.splice(i, 1);
+      layer.remove();
+      if (onDone) onDone();
+    }
+  }
+  rafId = requestAnimationFrame(frame);
+  morphRAFs.push(rafId);
+  return layer;
+}
+
+// ── Transition between year indices ────────────────────────────────────────
+function transitionTo(fromIdx, toIdx, afterZoomFn) {
+  cancelMorphs();
+  clearTimeout(shapesTimeout);
+
+  const fromYear = YEARS[fromIdx], toYear = YEARS[toIdx];
+  const fromByID = indexByID(WATERWAYS_DATA[fromYear]);
+  const toByID   = indexByID(WATERWAYS_DATA[toYear]);
+
+  // Build bidirectional match maps
+  const fwdMap = new Map(), revMap = new Map();
+  for (const id of Object.keys(fromByID).map(Number)) {
+    if (id in toByID) { fwdMap.set(id, id); revMap.set(id, id); }
+  }
+  for (const [fId, tId] of getLegacyPairs(fromIdx, toIdx)) {
+    if (!(fId in fromByID) || !(tId in toByID)) continue;
+    if (fwdMap.has(fId)) revMap.delete(fwdMap.get(fId));
+    if (revMap.has(tId)) fwdMap.delete(revMap.get(tId));
+    fwdMap.set(fId, tId); revMap.set(tId, fId);
+  }
+
+  // Remove shapes that disappear (no match in toYear)
+  for (const id of Object.keys(fromByID).map(Number)) {
+    if (!fwdMap.has(id)) {
+      const l = activeShapeLayers.get(id);
+      if (l) { l.remove(); activeShapeLayers.delete(id); }
+    }
+  }
+
+  // Morph matched shapes
+  for (const [fromId, toId] of fwdMap) {
+    const old = activeShapeLayers.get(fromId);
+    if (old) { old.remove(); activeShapeLayers.delete(fromId); }
+    morphLayer(fromByID[fromId], toByID[toId], MORPH_DURATION,
+      getCat(fromId).color, getCat(toId).color,
+      () => {
+        if (!showShapes) return;
+        activeShapeLayers.set(toId, makeLayer(toByID[toId]).addTo(map));
+      });
+  }
+
+  // Add new shapes (appear in toYear only) after morph completes
+  shapesTimeout = setTimeout(() => {
+    for (const id of Object.keys(toByID).map(Number)) {
+      if (!revMap.has(id) && !activeShapeLayers.has(id)) {
+        if (!showShapes) continue;
+        activeShapeLayers.set(id, makeLayer(toByID[id]).addTo(map));
+      }
+    }
+  }, MORPH_DURATION);
+
+  // Switch overlay immediately (same viewport), then zoom AFTER morph so
+  // shapes don't distort as the viewport moves during animation.
+  showMapOverlay(toYear);
+  clearTimeout(zoomTimeout);
+  if (afterZoomFn) {
+    zoomTimeout = setTimeout(afterZoomFn, MORPH_DURATION + 80);
+  } else if (showHistMap && toYear !== 'today') {
+    zoomTimeout = setTimeout(() => zoomToYear(toYear), MORPH_DURATION + 80);
+  }
+}
+
+// ── Direct render (no transition) ─────────────────────────────────────────
+function renderYear(idx, autoZoom = false) {
+  cancelMorphs();
+  for (const l of activeShapeLayers.values()) l.remove();
+  activeShapeLayers.clear();
+
+  const year = YEARS[idx];
+  const fc   = WATERWAYS_DATA[year];
+  if (fc && showShapes) {
+    for (const f of fc.features) {
+      if (f.properties.id != null)
+        activeShapeLayers.set(f.properties.id, makeLayer(f).addTo(map));
+    }
+  }
+  showMapOverlay(year);
+  if (autoZoom && showHistMap && year !== 'today') zoomToYear(year);
+  updateUI(idx);
+}
+
+// ── UI ──────────────────────────────────────────────────────────────────────
+let timelineUnlocked = false;
+
+function unlockTimeline() {
+  if (timelineUnlocked) return;
+  timelineUnlocked = true;
+  document.querySelectorAll('.year-dot, .year-lbl').forEach(el => el.classList.remove('locked'));
+  document.getElementById('tog-narration').disabled = false;
+}
+
+function updateUI(idx) {
+  document.getElementById('year-display').textContent = YEAR_LABELS[idx];
+  document.querySelectorAll('.year-dot').forEach((el, i) => el.classList.toggle('active', i === idx));
+  document.querySelectorAll('.year-lbl').forEach((el, i) => el.classList.toggle('active', i === idx));
+  document.getElementById('track-fill').style.width = yearToPct(YEAR_NUMS[idx]) + '%';
+  // Buttons are owned by narration when active; year nav handles them otherwise.
+  if (!narrationActive) {
+    document.getElementById('btn-prev').disabled = idx === 0;
+    document.getElementById('btn-next').disabled = idx === YEARS.length - 1;
+  }
+  currentIdx = idx;
+  if (idx === YEARS.length - 1) unlockTimeline();
+}
+
+function buildTimeline() {
+  const area = document.getElementById('track-area');
+  area.querySelectorAll('.century-tick,.century-lbl,.year-dot,.year-lbl').forEach(e => e.remove());
+
+  // Century ticks (skip where a data-year dot will be drawn)
+  for (const c of CENTURIES) {
+    if (DATA_YEAR_SET.has(c)) continue;
+    const pct = yearToPct(c) + '%';
+    const tick = document.createElement('div');
+    tick.className = 'century-tick';
+    tick.style.left = pct;
+    area.appendChild(tick);
+    const lbl = document.createElement('div');
+    lbl.className = 'century-lbl';
+    lbl.style.left = pct;
+    lbl.textContent = c;
+    area.appendChild(lbl);
+  }
+
+  // Data-year dots + labels
+  YEARS.forEach((year, i) => {
+    const pct = yearToPct(YEAR_NUMS[i]) + '%';
+    const dot = document.createElement('div');
+    dot.className = 'year-dot' + (timelineUnlocked ? '' : ' locked');
+    dot.style.left = pct;
+    dot.addEventListener('click', () => goTo(i));
+    area.appendChild(dot);
+    const lbl = document.createElement('div');
+    lbl.className = 'year-lbl' + (timelineUnlocked ? '' : ' locked');
+    lbl.style.left = pct;
+    lbl.textContent = YEAR_LABELS[i];
+    lbl.addEventListener('click', () => goTo(i));
+    area.appendChild(lbl);
+  });
+}
+
+function goTo(idx) {
+  if (idx === currentIdx) return;
+  clearHighlight();
+  const prev = currentIdx;
+  updateUI(idx);
+  transitionTo(prev, idx);
+  if (narrationActive) {
+    const year = YEARS[idx];
+    const stepIdx = NARRATION_STEPS.findIndex(s => s.year === year);
+    if (stepIdx >= 0) { narrationIdx = stepIdx; updateNarrationUI(); }
+  }
+}
+
+// ── Narration ──────────────────────────────────────────────────────────────
+const YEAR_TO_IDX = {};
+YEARS.forEach((y, i) => { YEAR_TO_IDX[y] = i; });
+
+let narrationActive = false;
+let narrationIdx    = -1;    // index into NARRATION_STEPS
+let highlightLayer  = null;  // L.geoJSON layer for black outline
+
+function clearHighlight() {
+  if (highlightLayer) { highlightLayer.remove(); highlightLayer = null; }
+}
+
+// Accepts a single id or array of ids (highlightId or highlightIds in step)
+function applyHighlight(year, ids) {
+  clearHighlight();
+  if (!ids || !year) return;
+  const idList = Array.isArray(ids) ? ids : [ids];
+  if (!idList.length) return;
+  const fc = WATERWAYS_DATA[year];
+  if (!fc) return;
+  const feats = fc.features.filter(f => idList.includes(f.properties.id));
+  if (!feats.length) return;
+  highlightLayer = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+    style: { color: '#000', weight: 3, opacity: 1, fill: false, fillRule: 'evenodd' },
+  }).addTo(map);
+}
+
+// Returns combined bounds for one or more shape ids
+function getFeatureBounds(year, ids) {
+  const fc = WATERWAYS_DATA[year];
+  if (!fc) return null;
+  const idList = Array.isArray(ids) ? ids : [ids];
+  const feats = fc.features.filter(f => idList.includes(f.properties.id));
+  if (!feats.length) return null;
+  return L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds();
+}
+
+// Accepts a single id or array of ids; fits all shapes within the viewport
+function zoomToShape(year, ids) {
+  const bounds = getFeatureBounds(year, ids);
+  if (!bounds) return;
+  const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
+  const center = bounds.getCenter();
+  const lngSpan     = Math.max(ne.lng - sw.lng, 0.0001);
+  const latSpanDeg  = Math.max(ne.lat - sw.lat, 0.0001);
+  // Mercator correction for latitude span → approximate degrees-lon equivalent
+  const latRad      = center.lat * Math.PI / 180;
+  const mercLatSpan = latSpanDeg / Math.cos(latRad);
+  // Same 60% fill formula as zoomToYear, but constrained by both dimensions
+  const zoomByLng   = Math.log2(map.getSize().x * 0.6 * 360 / (256 * lngSpan));
+  const zoomByLat   = Math.log2(map.getSize().y * 0.6 * 360 / (256 * mercLatSpan));
+  map.flyTo(center, Math.min(zoomByLng, zoomByLat), { duration: 0.5 });
+}
+
+function applyNarrationZoom(step) {
+  if (!step.zoom) return;
+  const { type, shapeId, shapeIds } = step.zoom;
+  const ids = shapeIds ?? (shapeId != null ? shapeId : null);
+  if (type === 'hamburg') {
+    map.flyTo([53.545, 9.98], 11, { duration: 0.6 });
+  } else if (type === 'map' && step.year) {
+    zoomToYear(step.year);
+  } else if (type === 'shape' && step.year && ids != null) {
+    zoomToShape(step.year, ids);
+  }
+}
+
+function renderNarrText(raw) {
+  // Escape HTML, then restore <br> tags, then apply ** = italic, **** = bold
+  const escaped = raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return escaped
+    .replace(/&lt;br&gt;/gi, '<br>')
+    .replace(/\*{4}(.+?)\*{4}/g, '<strong>$1</strong>')
+    .replace(/\*{2}(.+?)\*{2}/g, '<em>$1</em>');
+}
+
+function updateNarrationUI() {
+  const total = NARRATION_STEPS.length;
+  document.getElementById('narr-counter').textContent = `${narrationIdx + 1} / ${total}`;
+  document.getElementById('narr-text').innerHTML = renderNarrText(NARRATION_STEPS[narrationIdx].text);
+  // Shared Prev/Next buttons are owned by narration when active
+  document.getElementById('btn-prev').disabled = narrationIdx <= 0;
+  document.getElementById('btn-next').disabled = narrationIdx >= total - 1;
+}
+
+function applyNarrationStep(idx) {
+  if (idx < 0 || idx >= NARRATION_STEPS.length) return;
+  clearHighlight();
+  narrationIdx = idx;
+  const step = NARRATION_STEPS[idx];
+  updateNarrationUI();
+
+  // Intro step (year: null) — blank slate: no shapes, no historical overlay
+  if (step.year === null) {
+    cancelMorphs();
+    for (const l of activeShapeLayers.values()) l.remove();
+    activeShapeLayers.clear();
+    if (activeOverlay) { activeOverlay.remove(); activeOverlay = null; }
+    map.flyTo([53.545, 9.98], 11, { duration: 0.6 });
+    return;
+  }
+
+  const toIdx = YEAR_TO_IDX[step.year];
+  if (toIdx === undefined) return;
+
+  // Helper: populate shapes for the current year without any morph
+  function populateYear() {
+    const fc = WATERWAYS_DATA[step.year];
+    if (fc && showShapes) {
+      for (const f of fc.features) {
+        if (f.properties.id != null && !activeShapeLayers.has(f.properties.id))
+          activeShapeLayers.set(f.properties.id, makeLayer(f).addTo(map));
+      }
+    }
+    showMapOverlay(step.year);
+  }
+
+  if (toIdx !== currentIdx) {
+    // Different year — clear stale layers and transition
+    cancelMorphs();
+    for (const l of activeShapeLayers.values()) l.remove();
+    activeShapeLayers.clear();
+    const prev = currentIdx;
+    updateUI(toIdx);
+    transitionTo(prev, toIdx, () => {
+      applyNarrationZoom(step);
+      applyHighlight(step.year, step.highlightIds ?? step.highlightId);
+    });
+  } else {
+    // Same year — re-populate if shapes were cleared (e.g. coming from intro)
+    if (activeShapeLayers.size === 0) populateYear();
+    applyNarrationZoom(step);
+    applyHighlight(step.year, step.highlightIds ?? step.highlightId);
+  }
+}
+
+function setNarrationActive(on) {
+  narrationActive = on;
+  const panel = document.getElementById('narration-panel');
+  panel.style.display = on ? 'flex' : 'none';
+  if (on) {
+    if (narrationIdx < 0) narrationIdx = 0;
+    applyNarrationStep(narrationIdx);
+  } else {
+    clearHighlight();
+    // Restore year-navigation button states
+    document.getElementById('btn-prev').disabled = currentIdx === 0;
+    document.getElementById('btn-next').disabled = currentIdx === YEARS.length - 1;
+  }
+}
+
+// ── Event listeners ────────────────────────────────────────────────────────
+document.getElementById('btn-prev').addEventListener('click', () => {
+  if (narrationActive) { if (narrationIdx > 0) applyNarrationStep(narrationIdx - 1); }
+  else if (currentIdx > 0) goTo(currentIdx - 1);
+});
+document.getElementById('btn-next').addEventListener('click', () => {
+  if (narrationActive) { if (narrationIdx < NARRATION_STEPS.length - 1) applyNarrationStep(narrationIdx + 1); }
+  else if (currentIdx < YEARS.length - 1) goTo(currentIdx + 1);
+});
+document.addEventListener('keydown', e => {
+  if (!timelineUnlocked) return;
+  if (e.key === 'ArrowLeft'  && currentIdx > 0)               goTo(currentIdx - 1);
+  if (e.key === 'ArrowRight' && currentIdx < YEARS.length - 1) goTo(currentIdx + 1);
+});
+
+document.getElementById('tog-hist').addEventListener('change', e => {
+  showHistMap = e.target.checked;
+  showMapOverlay(YEARS[currentIdx]);
+});
+
+document.getElementById('tog-shapes').addEventListener('change', e => {
+  showShapes = e.target.checked;
+  if (showShapes) {
+    const fc = WATERWAYS_DATA[YEARS[currentIdx]];
+    if (fc) for (const f of fc.features) {
+      const id = f.properties.id;
+      if (id != null && !activeShapeLayers.has(id))
+        activeShapeLayers.set(id, makeLayer(f).addTo(map));
+    }
+  } else {
+    for (const l of activeShapeLayers.values()) l.remove();
+    activeShapeLayers.clear();
+  }
+});
+
+document.getElementById('opacity-slider').addEventListener('input', e => {
+  mapOpacity = parseFloat(e.target.value);
+  for (const ov of Object.values(overlayCache)) ov.setOpacity(mapOpacity);
+});
+
+document.getElementById('tog-narration').addEventListener('change', e => {
+  setNarrationActive(e.target.checked);
+});
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+buildTimeline();
+renderYear(0, false); // narration handles initial zoom
+setNarrationActive(true);
+
+// Prevent Leaflet from intercepting mouse/touch events on the controls panel
+const mapControlsEl = document.getElementById('map-controls');
+L.DomEvent.disableClickPropagation(mapControlsEl);
+L.DomEvent.disableScrollPropagation(mapControlsEl);
+
+// ── Sources modal ───────────────────────────────────────────────────────────
+(function () {
+  const list = document.getElementById('sources-list');
+  SOURCES.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'source-entry';
+    div.innerHTML = s.url
+      ? `${s.citation} <a href="${s.url}" target="_blank" rel="noopener">${s.url}</a>`
+      : s.citation;
+    list.appendChild(div);
+  });
+  const modal  = document.getElementById('sources-modal');
+  const btn    = document.getElementById('sources-btn');
+  const close  = document.getElementById('sources-close');
+  btn.addEventListener('click',   () => modal.classList.add('open'));
+  close.addEventListener('click', () => modal.classList.remove('open'));
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+  L.DomEvent.disableScrollPropagation(modal);
+  L.DomEvent.disableClickPropagation(modal);
+})();
+</script>
+</body>
+</html>
