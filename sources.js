@@ -59,6 +59,10 @@ const SOURCES = [
     url: "http://www.hamburg.de/contentblob/4129318/data/leitbild-wallring.pdf"
   },
   {
+    citation: "Terstegge, C. (n.d.). <em>Alte und Historische Karten und Stadtpläne aus Hamburg</em>.",
+    url: "https://www.christian-terstegge.de/hamburg/karten_hamburg/"
+  },
+  {
     citation: "Verg, E., & Verg, M. (2007). <em>Das Abenteuer das Hamburg heißt</em> [The adventure called Hamburg] (4th ed.). Ellert & Richter."
   },
   {
