@@ -35,7 +35,7 @@ const NARRATION_STEPS = [
   },
   {
     year: '1200',
-    text: "Roughly around the same time, the first dam across the ****Alster**** was built to power a watermill. The dam was the first attempt at controlling the flow of the river and turned former marshlands into an artificial lake, also known as ****Alster****.",
+    text: "Roughly around the same time, the first dam across the ****Alster**** was built to power a watermill. The dam controlled the flow of the river and turned former marshlands into an artificial lake, also known as ****Alster****.",
     zoom: { type: 'shape', shapeId: 401 },
     highlightId: 401
   },
@@ -49,7 +49,7 @@ const NARRATION_STEPS = [
   // ── 1250 ─────────────────────────────────────────────────────────────────
   {
     year: '1250',
-    text: "In 1235, a second dam was built, dividing the lake into the ****Grosse Alster**** (Large Alster) and ****Kleine Alster**** (Small Alster). The ****Kleine Alster**** is not the ****Binnenalster****, the smaller of the two remaining lakes today. **Toggle the historical map to compare the locations of the two lakes.**",
+    text: "In 1235, a second dam was built, dividing the lake into the ****Grosse Alster**** (Large Alster) and ****Kleine Alster**** (Small Alster). The ****Kleine Alster**** is not the ****Binnenalster****, the smaller of the two remaining lakes today. <br><br>**Toggle the historical map to compare the locations of the two lakes.**",
     zoom: { type: 'map' },
     highlightId: [401, 402]
   },
@@ -175,7 +175,7 @@ const NARRATION_STEPS = [
   },
   {
     year: 'today',
-    text: "The most significant change in waterways was the construction of the **Stadtpark** (city park) and the lake within, which was connected to the significantly elongated ****Goldbekkanal****.",
+    text: "The most significant change in waterways since 1911 was the construction of the **Stadtpark** (city park) and the lake within, which was connected to the significantly elongated ****Goldbekkanal****.",
     zoom: { type: 'shape', shapeId: 315 },
     highlightId: 315
   },
