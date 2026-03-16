@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hamburg Waterways · 1070 – Today</title>
+<title>Shaped by water — Mapping 1000 years of the Alster River in Hamburg</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data/data.js"></script>
@@ -27,6 +27,23 @@
     padding: 10px 28px 8px;
     user-select: none;
     flex-shrink: 0;
+  }
+  #page-title {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 900;
+    font-size: 17px;
+    font-weight: 700;
+    color: #1a1c25;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    pointer-events: none;
+    background: rgba(255,255,255,0.88);
+    backdrop-filter: blur(4px);
+    padding: 6px 16px;
+    border-radius: 8px;
   }
   #track-area {
     position: relative;
@@ -101,9 +118,11 @@
     margin-top: 6px;
     position: relative;
   }
-  #sources-btn {
+  #meta-btns {
     position: absolute;
     right: 0;
+    display: flex;
+    gap: 6px;
   }
   .nav-btn {
     background: #1f2130;
@@ -227,8 +246,8 @@
     white-space: nowrap;
   }
 
-  /* ── SOURCES BUTTON (in nav-row) ── */
-  #sources-btn {
+  /* ── META BUTTONS (in nav-row) ── */
+  .meta-btn {
     background: none;
     border: 1px solid #2a2d3a;
     border-radius: 6px;
@@ -236,8 +255,11 @@
     font-size: 11px;
     padding: 4px 10px;
     cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
   }
-  #sources-btn:hover { color: #e8eaf0; border-color: #4b5563; }
+  .meta-btn:hover { color: #e8eaf0; border-color: #4b5563; }
 
   /* ── SOURCES MODAL ── */
   #sources-modal {
@@ -295,11 +317,58 @@
   }
   .source-entry a { color: #818cf8; text-decoration: none; }
   .source-entry a:hover { text-decoration: underline; }
+
+  /* ── AI USAGE MODAL ── */
+  #ai-modal {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0,0,0,.6);
+    align-items: center;
+    justify-content: center;
+  }
+  #ai-modal.open { display: flex; }
+  #ai-box {
+    background: #1a1c25;
+    border: 1px solid #2a2d3a;
+    border-radius: 10px;
+    width: min(560px, 90vw);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #ai-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid #2a2d3a;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e8eaf0;
+  }
+  #ai-close {
+    background: none;
+    border: none;
+    color: #6b7280;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  #ai-close:hover { color: #e8eaf0; }
+  #ai-body {
+    padding: 18px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #9ca3af;
+  }
 </style>
 </head>
 <body>
 
 <div id="map">
+  <div id="page-title">Shaped by water &mdash; Mapping 1000 years of the Alster River in Hamburg</div>
   <div id="map-controls">
     <div class="ctrl-card">
       <h3>Water Type</h3>
@@ -342,10 +411,20 @@
   <div id="sources-modal">
     <div id="sources-box">
       <div id="sources-header">
-        <span>References</span>
+        <span>Sources</span>
         <button id="sources-close">&times;</button>
       </div>
       <div id="sources-list"></div>
+    </div>
+  </div>
+
+  <div id="ai-modal">
+    <div id="ai-box">
+      <div id="ai-header">
+        <span>AI Usage</span>
+        <button id="ai-close">&times;</button>
+      </div>
+      <div id="ai-body">This website, along with the JavaScript and Python files in the GitHub repo, were created with the help of Claude Code. The original website skeleton was created by AI, but were followed by hours of refinement by the author. The historical research, map georeferencing, and shapefile creation were all created by the author. The script is entirely written by the author.</div>
     </div>
   </div>
 </div>
@@ -359,7 +438,11 @@
     <button class="nav-btn" id="btn-prev">&#8592; Prev</button>
     <div id="year-display"></div>
     <button class="nav-btn" id="btn-next">Next &#8594;</button>
-    <button id="sources-btn">Sources</button>
+    <div id="meta-btns">
+      <button id="sources-btn" class="meta-btn">Sources</button>
+      <a href="https://github.com/ffhopmann/alster-waterways-hamburg" target="_blank" rel="noopener" class="meta-btn">GitHub Repo</a>
+      <button id="ai-usage-btn" class="meta-btn">AI Usage</button>
+    </div>
   </div>
 </div>
 
@@ -1000,6 +1083,15 @@ L.DomEvent.disableScrollPropagation(mapControlsEl);
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
   L.DomEvent.disableScrollPropagation(modal);
   L.DomEvent.disableClickPropagation(modal);
+
+  const aiModal = document.getElementById('ai-modal');
+  const aiBtn   = document.getElementById('ai-usage-btn');
+  const aiClose = document.getElementById('ai-close');
+  aiBtn.addEventListener('click',   () => aiModal.classList.add('open'));
+  aiClose.addEventListener('click', () => aiModal.classList.remove('open'));
+  aiModal.addEventListener('click', e => { if (e.target === aiModal) aiModal.classList.remove('open'); });
+  L.DomEvent.disableScrollPropagation(aiModal);
+  L.DomEvent.disableClickPropagation(aiModal);
 })();
 </script>
 </body>
