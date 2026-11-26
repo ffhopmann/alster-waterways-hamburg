@@ -500,9 +500,20 @@ const map = L.map('map', {
   renderer: L.svg(),
   zoomControl: true,
 });
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-  subdomains: 'abcd',
+// Basemap: Esri World Light Gray Canvas (no API key required).
+// Base and labels are separate tile services; both sit in the tile pane, below
+// the historical map overlay. Esri serves real tiles only up to zoom 16, so
+// maxNativeZoom makes Leaflet upscale z16 tiles beyond that instead of showing
+// "Map data not yet available" placeholders.
+const ESRI_GRAY = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_';
+const ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS User Community';
+L.tileLayer(ESRI_GRAY + 'Base/MapServer/tile/{z}/{y}/{x}', {
+  attribution: ESRI_ATTR,
+  maxNativeZoom: 16,
+  maxZoom: 20,
+}).addTo(map);
+L.tileLayer(ESRI_GRAY + 'Reference/MapServer/tile/{z}/{y}/{x}', {
+  maxNativeZoom: 16,
   maxZoom: 20,
 }).addTo(map);
 
